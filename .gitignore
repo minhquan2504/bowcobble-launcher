@@ -1,0 +1,4 @@
+node_modules/
+dist/
+launcher/assets/bundled/
+.DS_Store

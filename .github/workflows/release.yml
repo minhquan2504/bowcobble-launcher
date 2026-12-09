@@ -1,0 +1,166 @@
+name: Build BowCobble VN Launcher & Setup Stub
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+      - "launcher-v*"
+
+permissions:
+  contents: write
+
+env:
+  PACK_VERSION: "0.5.2"
+
+jobs:
+  build-windows-stub:
+    name: Build Windows Setup Stub (BOWCOBBLE VN UI)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile C# WinForms stub with .NET Framework 4.x csc.exe
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $icoPath = Join-Path $PWD "dist\cobblevn.ico"
+          & powershell -ExecutionPolicy Bypass -File installer\windows\generate-icon.ps1 -OutPath $icoPath
+          if (-not (Test-Path $icoPath)) { throw "Missing generated icon" }
+
+          $netDir = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
+          $csc = Join-Path $netDir "csc.exe"
+          $outExe = Join-Path $PWD "dist\CobbleVN-Setup-stub.exe"
+          $csFiles = @(Get-ChildItem -Path installer\windows -Filter "*.cs" | Sort-Object Name | ForEach-Object { $_.FullName })
+
+          $cscArgs = @(
+            "/nologo",
+            "/target:winexe",
+            "/platform:anycpu",
+            "/optimize+",
+            "/codepage:65001",
+            "/utf8output",
+            "/warn:3",
+            "/out:$outExe",
+            "/win32icon:$icoPath",
+            "/win32manifest:installer\windows\manifest.xml",
+            "/r:$netDir\System.dll",
+            "/r:$netDir\System.Core.dll",
+            "/r:$netDir\System.Drawing.dll",
+            "/r:$netDir\System.Windows.Forms.dll",
+            "/r:$netDir\System.IO.Compression.dll",
+            "/r:$netDir\System.IO.Compression.FileSystem.dll",
+            "/r:$netDir\System.Net.Http.dll",
+            "/r:$netDir\System.Web.Extensions.dll"
+          ) + $csFiles
+
+          & $csc @cscArgs
+          if ($LASTEXITCODE -ne 0) { throw "csc.exe failed with exit $LASTEXITCODE" }
+          Remove-Item -Force $icoPath
+
+          $sha = (Get-FileHash -Path $outExe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "$outExe.sha256" -Value "$sha  CobbleVN-Setup-stub.exe" -NoNewline -Encoding ASCII
+          Add-Content -Path "$outExe.sha256" -Value "" -Encoding ASCII
+          Get-ChildItem dist\CobbleVN-Setup-stub.exe*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-setup-stub
+          path: |
+            dist/CobbleVN-Setup-stub.exe
+            dist/CobbleVN-Setup-stub.exe.sha256
+          if-no-files-found: error
+
+  build-launcher:
+    name: Build ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows 64-bit (NSIS)
+            os: windows-latest
+            cmd: npm run build:win
+            glob: "dist/CobbleVN-Launcher-*-Windows-Setup.exe"
+          - label: macOS Apple Silicon (arm64)
+            os: macos-15
+            cmd: npm run build:mac-arm64
+            glob: "dist/CobbleVN-Launcher-*-Mac-arm64.dmg"
+          - label: macOS Intel (x64)
+            os: macos-15-intel
+            cmd: npm run build:mac-x64
+            glob: "dist/CobbleVN-Launcher-*-Mac-x64.dmg"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install launcher dependencies
+        working-directory: launcher
+        run: npm ci --no-audit --no-fund
+
+      - name: Syntax check launcher
+        working-directory: launcher
+        run: npm run check
+
+      - name: Package BowCobble VN Launcher
+        working-directory: launcher
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          COBBLEVN_PACK_VERSION: ${{ env.PACK_VERSION }}
+          COBBLEVN_MS_CLIENT_ID: ${{ secrets.COBBLEVN_MS_CLIENT_ID }}
+        run: ${{ matrix.cmd }}
+
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for f in ${{ matrix.glob }}; do
+            if command -v shasum >/dev/null 2>&1; then
+              shasum -a 256 "$f" | awk '{print $1 "  " gensub(/^.*\//, "", 1, $2)}' > "${f}.sha256" 2>/dev/null ||                 printf '%s  %s\n' "$(shasum -a 256 "$f" | awk '{print $1}')" "$(basename "$f")" > "${f}.sha256"
+            else
+              printf '%s  %s\n' "$(sha256sum "$f" | awk '{print $1}')" "$(basename "$f")" > "${f}.sha256"
+            fi
+          done
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-${{ matrix.os }}
+          path: |
+            ${{ matrix.glob }}
+            ${{ matrix.glob }}.sha256
+          if-no-files-found: error
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build-windows-stub, build-launcher]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Copy mobile control presets
+        run: |
+          cp -f installer/mobile/pojav-controls-cobblevn.json release-files/CobbleVN-mobile-controls-pojav.json
+          cp -f installer/mobile/zalith2-controls-cobblevn.json release-files/CobbleVN-mobile-controls-zl2.json
+          ls -lh release-files/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          gh release delete "$TAG" --yes 2>/dev/null || true
+          gh release create "$TAG" release-files/* \
+            --title "BowCobble VN Launcher & Setup $TAG" \
+            --notes "Bản phát hành chính thức BowCobble VN (https://bowcobble.io.vn) — gồm Windows Setup Stub (BOWCOBBLE VN UI), BowCobble Launcher (Windows 64-bit, macOS Apple Silicon & Intel) và bộ nút cảm ứng Mobile (Zalith Launcher 2 & Pojav/FCL). Kiểm tra toàn vẹn bằng file .sha256 đi kèm." \
+            --latest
