@@ -1,0 +1,72 @@
+{
+  "name": "cobblevn-launcher",
+  "version": "1.0.3",
+  "description": "BowCobble VN — Trình khởi chạy Minecraft 1.21.1 + Fabric 0.20.1 + Cobblemon 1.8.4 chính thức",
+  "type": "module",
+  "main": "src/main.mjs",
+  "author": "BowCobble VN Team",
+  "license": "MIT",
+  "scripts": {
+    "prepare-bundled": "node scripts/prepare-bundled.mjs",
+    "start": "npm run prepare-bundled && electron .",
+    "check": "node --check src/main.mjs && node --check src/core/config.mjs && node --check src/core/zip-extract.mjs && node --check src/core/downloader.mjs && node --check src/core/java-manager.mjs && node --check src/core/auth-microsoft.mjs && node --check src/core/mojang-fabric.mjs && node --check src/core/modpack-sync.mjs && node --check src/core/server-ping.mjs && node --check src/core/launch-orchestrator.mjs",
+    "build:mac-arm64": "npm run prepare-bundled && electron-builder --mac dmg --arm64",
+    "build:mac-x64": "npm run prepare-bundled && electron-builder --mac dmg --x64",
+    "build:win": "npm run prepare-bundled && electron-builder --win nsis --x64"
+  },
+  "build": {
+    "appId": "vn.cobble.launcher",
+    "productName": "BowCobble VN Launcher",
+    "copyright": "Copyright © 2026 BowCobble VN",
+    "directories": {
+      "output": "../dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "mac": {
+      "category": "public.app-category.games",
+      "icon": "assets/icon.icns",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "CobbleVN-Launcher-${version}-Mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "BowCobble VN Launcher",
+      "icon": "assets/icon.icns"
+    },
+    "win": {
+      "icon": "assets/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "CobbleVN-Launcher-${version}-Windows-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "BowCobble VN Launcher"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}

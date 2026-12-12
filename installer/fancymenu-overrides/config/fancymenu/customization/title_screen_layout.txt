@@ -1,0 +1,387 @@
+type = fancymenu_layout
+
+layout-meta {
+  identifier = title_screen
+  render_custom_elements_behind_vanilla = false
+  last_edited_time = 1796548800000
+  is_enabled = true
+  randommode = false
+  randomgroup = 1
+  randomonlyfirsttime = false
+  layout_index = 0
+  [loading_requirement_container_meta:1a2b3c4d-0001-4000-8000-c0bb1e000001] = [groups:][instances:]
+}
+
+menu_background {
+  slideshow_name = cobblevn_bg
+  background_type = slideshow
+  show_background = true
+}
+
+customization {
+  action = backgroundoptions
+  keepaspectratio = false
+}
+
+scroll_list_customization {
+  preserve_scroll_list_header_footer_aspect_ratio = true
+  render_scroll_list_header_shadow = true
+  render_scroll_list_footer_shadow = true
+  show_scroll_list_header_footer_preview_in_editor = false
+  repeat_scroll_list_header_texture = false
+  repeat_scroll_list_footer_texture = false
+  show_screen_background_overlay_on_custom_background = false
+  apply_vanilla_background_blur = false
+}
+
+layout_action_executable_blocks {
+}
+
+# ==================== LOGO COBBLEVN · VINH HA (100% ORIGINAL) ====================
+element {
+  source = [source:local]/config/fancymenu/assets/cobblevn_logo.png
+  repeat_texture = false
+  nine_slice_texture = false
+  nine_slice_texture_border_x = 5
+  nine_slice_texture_border_y = 5
+  image_tint = #FFFFFF
+  element_type = image
+  instance_identifier = cobblevn-title-logo-0001
+  appearance_delay = no_delay
+  appearance_delay_seconds = 1.0
+  fade_in_v2 = first_time
+  fade_in_speed = 1.4
+  fade_out = no_fading
+  fade_out_speed = 1.0
+  base_opacity = 1.0
+  auto_sizing = false
+  auto_sizing_base_screen_width = 1920
+  auto_sizing_base_screen_height = 1080
+  sticky_anchor = false
+  anchor_point = mid-left
+  x = 18
+  y = -110
+  width = 210
+  height = 60
+  stretch_x = false
+  stretch_y = false
+  stay_on_screen = true
+  element_loading_requirement_container_identifier = cobblevn-req-logo-0001
+  [loading_requirement_container_meta:cobblevn-req-logo-0001] = [groups:][instances:]
+  enable_parallax = false
+  parallax_intensity = 0.5
+  invert_parallax = false
+  animated_offset_x = 0
+  animated_offset_y = 0
+  load_once_per_session = false
+  in_editor_color = #FFC800FF
+}
+
+# ==================== NUT CHINH: VAO SERVER COBBLEVN ====================
+element {
+  button_element_executable_block_identifier = cobblevn-exec-join-0001
+  [executable_action_instance:cobblevn-act-join-0001][action_type:joinserver] = play.bowcobble.io.vn:25565
+  [executable_block:cobblevn-exec-join-0001][type:generic] = [executables:cobblevn-act-join-0001;]
+  backgroundnormal = [source:local]/config/fancymenu/assets/btn_play.png
+  backgroundhovered = [source:local]/config/fancymenu/assets/btn_play_hover.png
+  background_texture_inactive = [source:local]/config/fancymenu/assets/btn_play.png
+  restartbackgroundanimations = true
+  loopbackgroundanimations = true
+  nine_slice_custom_background = false
+  nine_slice_border_x = 5
+  nine_slice_border_y = 5
+  label = §0§l▶  VÀO SERVER BOWCOBBLE VN
+  label_shadow = false
+  navigatable = true
+  widget_active_state_requirement_container_identifier = cobblevn-wreq-join-0001
+  [loading_requirement_container_meta:cobblevn-wreq-join-0001] = [groups:][instances:]
+  element_type = custom_button
+  instance_identifier = cobblevn-btn-join-0001
+  appearance_delay = no_delay
+  appearance_delay_seconds = 1.0
+  fade_in_v2 = no_fading
+  fade_in_speed = 1.0
+  fade_out = no_fading
+  fade_out_speed = 1.0
+  base_opacity = 1.0
+  auto_sizing = false
+  sticky_anchor = false
+  anchor_point = mid-left
+  x = 24
+  y = -44
+  width = 186
+  height = 26
+  stretch_x = false
+  stretch_y = false
+  stay_on_screen = true
+  element_loading_requirement_container_identifier = cobblevn-req-join-0001
+  [loading_requirement_container_meta:cobblevn-req-join-0001] = [groups:][instances:]
+  enable_parallax = false
+  parallax_intensity = 0.5
+  invert_parallax = false
+  animated_offset_x = 0
+  animated_offset_y = 0
+  load_once_per_session = false
+  in_editor_color = #5CA6EFFF
+}
+
+# ==================== NUT DISCORD ====================
+element {
+  button_element_executable_block_identifier = cobblevn-exec-discord-0001
+  [executable_action_instance:cobblevn-act-discord-0001][action_type:openlink] = https://discord.gg/7fMQn84J6D
+  [executable_block:cobblevn-exec-discord-0001][type:generic] = [executables:cobblevn-act-discord-0001;]
+  backgroundnormal = [source:local]/config/fancymenu/assets/btn_discord.png
+  backgroundhovered = [source:local]/config/fancymenu/assets/btn_discord_hover.png
+  restartbackgroundanimations = true
+  loopbackgroundanimations = true
+  nine_slice_custom_background = false
+  nine_slice_border_x = 5
+  nine_slice_border_y = 5
+  label = §f§lDiscord
+  navigatable = true
+  widget_active_state_requirement_container_identifier = cobblevn-wreq-discord-0001
+  [loading_requirement_container_meta:cobblevn-wreq-discord-0001] = [groups:][instances:]
+  element_type = custom_button
+  instance_identifier = cobblevn-btn-discord-0001
+  appearance_delay = no_delay
+  appearance_delay_seconds = 1.0
+  fade_in_v2 = no_fading
+  fade_in_speed = 1.0
+  fade_out = no_fading
+  fade_out_speed = 1.0
+  base_opacity = 1.0
+  auto_sizing = false
+  sticky_anchor = false
+  anchor_point = mid-left
+  x = 24
+  y = 38
+  width = 90
+  height = 21
+  stretch_x = false
+  stretch_y = false
+  stay_on_screen = true
+  element_loading_requirement_container_identifier = cobblevn-req-discord-0001
+  [loading_requirement_container_meta:cobblevn-req-discord-0001] = [groups:][instances:]
+  enable_parallax = false
+  parallax_intensity = 0.5
+  invert_parallax = false
+  animated_offset_x = 0
+  animated_offset_y = 0
+  load_once_per_session = false
+  in_editor_color = #5CA6EFFF
+}
+
+# ==================== NUT WEBSITE ====================
+element {
+  button_element_executable_block_identifier = cobblevn-exec-web-0001
+  [executable_action_instance:cobblevn-act-web-0001][action_type:openlink] = https://bowcobble.io.vn
+  [executable_block:cobblevn-exec-web-0001][type:generic] = [executables:cobblevn-act-web-0001;]
+  backgroundnormal = [source:local]/config/fancymenu/assets/btn_web.png
+  backgroundhovered = [source:local]/config/fancymenu/assets/btn_web_hover.png
+  restartbackgroundanimations = true
+  loopbackgroundanimations = true
+  nine_slice_custom_background = false
+  nine_slice_border_x = 5
+  nine_slice_border_y = 5
+  label = §f§lWebsite
+  navigatable = true
+  widget_active_state_requirement_container_identifier = cobblevn-wreq-web-0001
+  [loading_requirement_container_meta:cobblevn-wreq-web-0001] = [groups:][instances:]
+  element_type = custom_button
+  instance_identifier = cobblevn-btn-web-0001
+  appearance_delay = no_delay
+  appearance_delay_seconds = 1.0
+  fade_in_v2 = no_fading
+  fade_in_speed = 1.0
+  fade_out = no_fading
+  fade_out_speed = 1.0
+  base_opacity = 1.0
+  auto_sizing = false
+  sticky_anchor = false
+  anchor_point = mid-left
+  x = 120
+  y = 38
+  width = 90
+  height = 21
+  stretch_x = false
+  stretch_y = false
+  stay_on_screen = true
+  element_loading_requirement_container_identifier = cobblevn-req-web-0001
+  [loading_requirement_container_meta:cobblevn-req-web-0001] = [groups:][instances:]
+  enable_parallax = false
+  parallax_intensity = 0.5
+  invert_parallax = false
+  animated_offset_x = 0
+  animated_offset_y = 0
+  load_once_per_session = false
+  in_editor_color = #5CA6EFFF
+}
+
+# ==================== DONG THONG TIN GOC DUOI TRAI ====================
+element {
+  interactable = false
+  source = §e§lBowCobble VN §7v0.5.2  §8|  §fbowcobble.io.vn
+  source_mode = direct
+  shadow = true
+  scale = 0.8
+  base_color = #E2E8F0FF
+  text_border = 2
+  line_spacing = 2
+  enable_scrolling = false
+  auto_line_wrapping = false
+  remove_html_breaks = true
+  code_block_single_color = #737373FF
+  code_block_multi_color = #56070CFF
+  headline_line_color = #A9A9A9FF
+  separation_line_color = #A9A9A9FF
+  hyperlink_color = #0771FCFF
+  quote_color = #818181FF
+  quote_indent = 8.0
+  quote_italic = false
+  bullet_list_dot_color = #A9A9A9FF
+  bullet_list_indent = 8.0
+  bullet_list_spacing = 3.0
+  parse_markdown = false
+  element_type = text_v2
+  instance_identifier = cobblevn-footer-info-0001
+  appearance_delay = no_delay
+  appearance_delay_seconds = 1.0
+  fade_in_v2 = no_fading
+  fade_in_speed = 1.0
+  fade_out = no_fading
+  fade_out_speed = 1.0
+  base_opacity = 0.92
+  auto_sizing = false
+  sticky_anchor = false
+  anchor_point = bottom-left
+  x = 12
+  y = -15
+  width = 260
+  height = 12
+  stretch_x = false
+  stretch_y = false
+  stay_on_screen = true
+  element_loading_requirement_container_identifier = cobblevn-req-footer-0001
+  [loading_requirement_container_meta:cobblevn-req-footer-0001] = [groups:][instances:]
+  enable_parallax = false
+  parallax_intensity = 0.5
+  invert_parallax = false
+  animated_offset_x = 0
+  animated_offset_y = 0
+  load_once_per_session = false
+  in_editor_color = #5CA6EFFF
+}
+
+# ==================== AN CAC PHAN TU VANILLA THUA ====================
+vanilla_button {
+  button_element_executable_block_identifier = cobblevn-v-logo
+  [executable_block:cobblevn-v-logo][type:generic] = [executables:]
+  element_type = vanilla_button
+  instance_identifier = minecraft_logo_widget
+  is_hidden = true
+}
+
+vanilla_button {
+  button_element_executable_block_identifier = cobblevn-v-splash
+  [executable_block:cobblevn-v-splash][type:generic] = [executables:]
+  element_type = vanilla_button
+  instance_identifier = minecraft_splash_widget
+  is_hidden = true
+}
+
+vanilla_button {
+  button_element_executable_block_identifier = cobblevn-v-brand
+  [executable_block:cobblevn-v-brand][type:generic] = [executables:]
+  element_type = vanilla_button
+  instance_identifier = minecraft_branding_widget
+  is_hidden = true
+}
+
+vanilla_button {
+  button_element_executable_block_identifier = cobblevn-v-realms
+  [executable_block:cobblevn-v-realms][type:generic] = [executables:]
+  element_type = vanilla_button
+  instance_identifier = mc_titlescreen_realms_button
+  is_hidden = true
+}
+
+vanilla_button {
+  button_element_executable_block_identifier = cobblevn-v-a11y
+  [executable_block:cobblevn-v-a11y][type:generic] = [executables:]
+  element_type = vanilla_button
+  instance_identifier = mc_titlescreen_accessibility_button
+  is_hidden = true
+}
+
+vanilla_button {
+  button_element_executable_block_identifier = cobblevn-v-lang
+  [executable_block:cobblevn-v-lang][type:generic] = [executables:]
+  element_type = vanilla_button
+  instance_identifier = mc_titlescreen_language_button
+  is_hidden = true
+}
+
+# ==================== SAP XEP & TRANG TRI NUT VANILLA CHINH ====================
+vanilla_button {
+  button_element_executable_block_identifier = cobblevn-v-mp
+  [executable_block:cobblevn-v-mp][type:generic] = [executables:]
+  backgroundnormal = [source:local]/config/fancymenu/assets/btn_glass.png
+  backgroundhovered = [source:local]/config/fancymenu/assets/btn_glass_hover.png
+  label = §fChơi Mạng (Multiplayer)
+  element_type = vanilla_button
+  instance_identifier = mc_titlescreen_multiplayer_button
+  anchor_point = mid-left
+  x = 24
+  y = -14
+  width = 186
+  height = 22
+  is_hidden = false
+}
+
+vanilla_button {
+  button_element_executable_block_identifier = cobblevn-v-sp
+  [executable_block:cobblevn-v-sp][type:generic] = [executables:]
+  backgroundnormal = [source:local]/config/fancymenu/assets/btn_glass.png
+  backgroundhovered = [source:local]/config/fancymenu/assets/btn_glass_hover.png
+  label = §fChơi Đơn (Singleplayer)
+  element_type = vanilla_button
+  instance_identifier = mc_titlescreen_singleplayer_button
+  anchor_point = mid-left
+  x = 24
+  y = 12
+  width = 186
+  height = 22
+  is_hidden = false
+}
+
+vanilla_button {
+  button_element_executable_block_identifier = cobblevn-v-opt
+  [executable_block:cobblevn-v-opt][type:generic] = [executables:]
+  backgroundnormal = [source:local]/config/fancymenu/assets/btn_glass.png
+  backgroundhovered = [source:local]/config/fancymenu/assets/btn_glass_hover.png
+  label = §fCài Đặt
+  element_type = vanilla_button
+  instance_identifier = mc_titlescreen_options_button
+  anchor_point = mid-left
+  x = 24
+  y = 63
+  width = 90
+  height = 21
+  is_hidden = false
+}
+
+vanilla_button {
+  button_element_executable_block_identifier = cobblevn-v-quit
+  [executable_block:cobblevn-v-quit][type:generic] = [executables:]
+  backgroundnormal = [source:local]/config/fancymenu/assets/btn_quit.png
+  backgroundhovered = [source:local]/config/fancymenu/assets/btn_quit_hover.png
+  label = §fThoát Game
+  element_type = vanilla_button
+  instance_identifier = mc_titlescreen_quit_button
+  anchor_point = mid-left
+  x = 120
+  y = 63
+  width = 90
+  height = 21
+  is_hidden = false
+}

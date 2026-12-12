@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none';"
+    />
+    <title>BowCobble Launcher · Vĩnh Hà</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <div class="drag-strip"></div>
+
+      <!-- SIDEBAR -->
+      <aside class="sidebar">
+        <div class="brand">
+          <img src="../../assets/icon.png" alt="BowCobble" class="brand-logo" />
+          <div>
+            <div class="brand-name">BOW<span>COBBLE</span></div>
+            <div class="brand-sub">Vĩnh Hà Launcher</div>
+          </div>
+        </div>
+
+        <nav class="nav-list">
+          <button class="nav-btn active" data-view="home">
+            <span class="nav-ico">⚡</span>
+            <span>Trang Chủ</span>
+          </button>
+          <button class="nav-btn" data-view="settings">
+            <span class="nav-ico">⚙️</span>
+            <span>Cài Đặt Game</span>
+          </button>
+          <button class="nav-btn" data-view="logs">
+            <span class="nav-ico">📜</span>
+            <span>Nhật Ký Log</span>
+          </button>
+        </nav>
+
+        <!-- ACCOUNT BOX -->
+        <div class="account-box">
+          <div class="account-box-head">
+            <span>Tài khoản chơi</span>
+            <button id="btnAddAccount" class="mini-btn" title="Thêm tài khoản mới">+ Thêm</button>
+          </div>
+          <div id="accountCurrent" class="account-current empty">
+            Chưa chọn tài khoản
+          </div>
+          <div id="accountList" class="account-list"></div>
+        </div>
+
+        <!-- QUICK PORTAL LINKS -->
+        <div class="quick-links">
+          <button class="link-chip" data-link="siteUrl">🌐 Trang Chủ</button>
+          <button class="link-chip" data-link="topupUrl">💎 Nạp Point</button>
+          <button class="link-chip" data-link="guideUrl">📖 Hướng Dẫn</button>
+          <button class="link-chip" data-link="discordInviteUrl" id="btnDiscordLink">💬 Discord</button>
+        </div>
+
+        <div class="sidebar-foot">
+          <span id="lblLauncherVer">v1.0.3</span>
+          <span id="lblPlatform">Desktop</span>
+        </div>
+      </aside>
+
+      <!-- MAIN CONTENT -->
+      <main class="main-area">
+        <!-- HOME VIEW -->
+        <section id="view-home" class="view active">
+          <div class="hero-card">
+            <div class="hero-bg"></div>
+            <div class="hero-overlay"></div>
+
+            <div class="hero-content">
+              <div class="hero-badges">
+                <span class="pill pill-sky" id="pillVersion">Fabric 1.21.1 · Cobblemon 1.8.4</span>
+                <span class="pill pill-amber" id="pillPackVer">Gói v0.5.2</span>
+              </div>
+
+              <h1 class="hero-title">
+                Quần Đảo Pha Lê <span>Vĩnh Hà</span>
+              </h1>
+              <p class="hero-desc">
+                Trình khởi chạy chính thức của <strong>BowCobble</strong> — tự động tải Java 21, Minecraft 1.21.1, bộ mod &amp; Resource Pack tiếng Việt. Bấm <strong>Chơi Ngay</strong> là vào thẳng server!
+              </p>
+
+              <div class="server-status-row">
+                <div class="server-pill" id="serverStatusCard">
+                  <span class="status-dot offline" id="serverDot"></span>
+                  <div class="server-meta">
+                    <div class="server-ip-row">
+                      <code id="lblServerIp">play.bowcobble.io.vn</code>
+                      <button id="btnCopyIp" class="copy-ip-btn">Copy IP</button>
+                    </div>
+                    <div class="server-sub" id="lblServerOnline">Đang kiểm tra máy chủ...</div>
+                  </div>
+                </div>
+
+                <button id="btnOpenGameDirQuick" class="ghost-btn">📁 Mở thư mục game</button>
+              </div>
+
+              <div id="updateBanner" class="update-banner hidden">
+                <span id="updateBannerText">Đã có phiên bản BowCobble Launcher mới!</span>
+                <button id="btnDownloadUpdate" class="mini-btn accent">Tải bản mới</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- LAUNCH DOCK -->
+          <div class="launch-dock">
+            <div class="dock-top">
+              <div class="dock-summary">
+                <div class="dock-stat">
+                  <span>RAM cấp game</span>
+                  <strong id="lblDockRam">4 GB</strong>
+                </div>
+                <div class="dock-stat">
+                  <span>Đồ hoạ</span>
+                  <strong id="lblDockPreset">Mượt</strong>
+                </div>
+                <div class="dock-stat">
+                  <span>Tệp đồng bộ</span>
+                  <strong id="lblDockFiles">—</strong>
+                </div>
+              </div>
+
+              <div class="dock-actions">
+                <button id="btnCancel" class="cancel-btn hidden">Huỷ tải</button>
+                <button id="btnStopGame" class="cancel-btn hidden">Dừng game</button>
+                <button id="btnPlay" class="play-btn">
+                  <span class="play-ico">▶</span>
+                  <span id="btnPlayLabel">CHƠI NGAY</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="progress-wrap">
+              <div class="progress-meta">
+                <span id="lblProgressText">Sẵn sàng khởi chạy BowCobble · Vĩnh Hà</span>
+                <span id="lblProgressPct">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div id="errorBox" class="error-box hidden">
+              <span id="errorText"></span>
+              <button id="btnViewErrorLog" class="mini-btn">Xem Log</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- SETTINGS VIEW -->
+        <section id="view-settings" class="view">
+          <h2 class="view-title">Cài Đặt BowCobble Launcher</h2>
+
+          <div class="settings-grid">
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Bộ nhớ RAM cho Minecraft</h3>
+                <strong id="lblRamVal" class="accent-text">4 GB</strong>
+              </div>
+              <input type="range" id="rngRam" min="2" max="12" step="1" value="4" class="slider" />
+              <p class="hint" id="lblRamHint">Khuyến nghị 4 GB để chạy mượt Cobblemon 1.8.4 (không quá 50–60% tổng RAM máy).</p>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Mức đồ hoạ (Preset)</h3>
+              </div>
+              <div class="preset-group" id="presetGroup">
+                <button class="preset-card" data-preset="lite">
+                  <strong>Siêu nhẹ</strong>
+                  <span>Máy yếu · tắt HD pack &amp; Shader</span>
+                </button>
+                <button class="preset-card active" data-preset="smooth">
+                  <strong>Mượt (Khuyên dùng)</strong>
+                  <span>Đẹp &amp; ổn định · tắt Shader mặc định</span>
+                </button>
+                <button class="preset-card" data-preset="full">
+                  <strong>Đầy đủ</strong>
+                  <span>Bật Shader Iris · máy GPU rời / Chip M mạnh</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Tuỳ chọn khởi chạy</h3>
+              </div>
+              <label class="toggle-row">
+                <input type="checkbox" id="chkQuickPlay" />
+                <span>Tự động kết nối thẳng vào máy chủ <code>play.bowcobble.io.vn</code> ngay khi mở game</span>
+              </label>
+              <label class="toggle-row">
+                <input type="checkbox" id="chkCloseOnLaunch" />
+                <span>Thu nhỏ Launcher xuống thanh tác vụ khi Minecraft mở lên</span>
+              </label>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Nâng cao</h3>
+                <button id="btnOpenGameDirSettings" class="mini-btn">📁 Mở thư mục game</button>
+              </div>
+              <label class="field">
+                <span>Đường dẫn Java 21 tuỳ chọn (để trống để Launcher tự tải Java 21 chuẩn)</span>
+                <input type="text" id="inpCustomJava" placeholder="Tự động tải Temurin Java 21..." />
+              </label>
+              <label class="field">
+                <span>Cổng cập nhật Manifest (mặc định https://bowcobble.io.vn)</span>
+                <input type="text" id="inpPortalUrl" placeholder="https://bowcobble.io.vn" />
+              </label>
+              <div class="panel-actions">
+                <button id="btnSaveSettings" class="mini-btn accent">Lưu cài đặt</button>
+                <span id="lblSavedOk" class="saved-ok hidden">✓ Đã lưu</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- LOGS VIEW -->
+        <section id="view-logs" class="view">
+          <div class="logs-head">
+            <h2 class="view-title">Nhật Ký Khởi Chạy (Log)</h2>
+            <div class="logs-actions">
+              <button id="btnCopyLogs" class="mini-btn">📋 Sao chép Log</button>
+              <button id="btnOpenDirLogs" class="mini-btn">📁 Thư mục game</button>
+            </div>
+          </div>
+          <pre id="logConsole" class="log-console">Chưa có log. Bấm "CHƠI NGAY" để xem tiến trình chi tiết.</pre>
+        </section>
+      </main>
+    </div>
+
+    <!-- ADD ACCOUNT MODAL -->
+    <div id="accountModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>Thêm Tài Khoản Minecraft</h3>
+          <button id="btnCloseModal" class="mini-btn">✕</button>
+        </div>
+
+        <div class="modal-tabs">
+          <button class="modal-tab active" data-auth-tab="offline">Tài khoản Offline (EasyAuth)</button>
+          <button class="modal-tab" data-auth-tab="microsoft">Microsoft Bản Quyền</button>
+        </div>
+
+        <div id="authTabOffline" class="auth-pane active">
+          <p class="hint">
+            Nhập tên nhân vật bạn muốn chơi trên BowCobble (3–16 ký tự chữ không dấu, số hoặc <code>_</code>). Khi vào server lần đầu gõ <code>/register &lt;mk&gt; &lt;mk&gt;</code>.
+          </p>
+          <input
+            type="text"
+            id="inpOfflineName"
+            maxlength="16"
+            placeholder="Ví dụ: MinhVinhHa"
+            class="text-input"
+          />
+          <div id="offlineErr" class="inline-err hidden"></div>
+          <button id="btnSubmitOffline" class="play-btn small">Thêm tài khoản Offline</button>
+        </div>
+
+        <div id="authTabMicrosoft" class="auth-pane">
+          <p class="hint">
+            Đăng nhập bằng tài khoản Microsoft có sở hữu <strong>Minecraft Java Edition</strong> bản quyền thông qua mã thiết bị an toàn trên trình duyệt chính chủ Microsoft.
+          </p>
+          <div id="msStepStart">
+            <button id="btnStartMsLogin" class="play-btn small ms-btn">Đăng nhập với Microsoft</button>
+          </div>
+          <div id="msStepCode" class="ms-code-box hidden">
+            <div class="ms-code-label">Nhập mã này tại trang đăng nhập Microsoft:</div>
+            <div class="ms-code-value" id="lblMsCode">--------</div>
+            <div class="ms-code-actions">
+              <button id="btnCopyMsCode" class="mini-btn">📋 Copy mã</button>
+              <button id="btnOpenMsLink" class="mini-btn accent">🌐 Mở microsoft.com/link</button>
+              <button id="btnCancelMsLogin" class="mini-btn">Huỷ</button>
+            </div>
+            <div class="hint">Đang chờ bạn xác nhận trên trình duyệt...</div>
+          </div>
+          <div id="msErr" class="inline-err hidden"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

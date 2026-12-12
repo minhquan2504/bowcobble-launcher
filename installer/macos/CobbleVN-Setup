@@ -1,0 +1,795 @@
+#!/usr/bin/env bash
+# =============================================================================
+# CobbleVN · Vĩnh Hà — Universal macOS Installer (Intel x86_64 & Apple Silicon M1–M4)
+# Zero external dependencies: uses built-in bash, osascript (GUI + JXA), curl, shasum, unzip.
+# =============================================================================
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_CONTENTS="$(cd "$SCRIPT_DIR/.." && pwd)"
+RES_DIR="$APP_CONTENTS/Resources"
+CORE_JS="$RES_DIR/core.js"
+JXA_CLI="$RES_DIR/jxa-cli.js"
+PAYLOAD_CVN="$RES_DIR/payload.cvn"
+APP_ICON="$RES_DIR/AppIcon.icns"
+
+VERSION_ID="CobbleVN-1.21.1"
+DEFAULT_MC_DIR="$HOME/Library/Application Support/minecraft"
+LOG_FILE="$HOME/Library/Logs/CobbleVN-Setup.log"
+MAX_WORKERS=6
+MAX_RETRIES=3
+
+SILENT=0
+ACTION="install"
+MC_DIR="$DEFAULT_MC_DIR"
+PRESET="smooth"
+RAM_GB=""
+SERVER_IP_OVERRIDE=""
+OFFLINE_ONLY=0
+MIRROR_MODE=0
+
+TMP_DIR=""
+cleanup() {
+  if [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]]; then
+    rm -rf "$TMP_DIR" || true
+  fi
+}
+trap cleanup EXIT
+
+mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
+
+log() {
+  local line="[$(date '+%H:%M:%S')] $*"
+  printf '%s\n' "$line" >> "$LOG_FILE" 2>/dev/null || true
+  printf '%s\n' "$line"
+}
+
+jxa() {
+  /usr/bin/osascript -l JavaScript "$JXA_CLI" "$CORE_JS" "$@"
+}
+
+sha1_of() {
+  /usr/bin/shasum -a 1 "$1" | awk '{print tolower($1)}'
+}
+
+sha256_of() {
+  /usr/bin/shasum -a 256 "$1" | awk '{print tolower($1)}'
+}
+
+sha512_of() {
+  /usr/bin/shasum -a 512 "$1" | awk '{print tolower($1)}'
+}
+
+show_alert() {
+  local title="$1"
+  local msg="$2"
+  local style="${3:-informational}"
+  if [[ "$SILENT" -eq 1 ]]; then
+    log "[$title] $msg"
+    return 0
+  fi
+  if [[ -f "$APP_ICON" ]]; then
+    /usr/bin/osascript - "$title" "$msg" "$APP_ICON" <<'APPLESCRIPT' >/dev/null 2>&1 || true
+on run argv
+  set dlgTitle to item 1 of argv
+  set dlgMsg to item 2 of argv
+  set iconFile to POSIX file (item 3 of argv)
+  display dialog dlgMsg with title dlgTitle buttons {"Đóng"} default button "Đóng" with icon iconFile
+end run
+APPLESCRIPT
+  else
+    /usr/bin/osascript - "$title" "$msg" "$style" <<'APPLESCRIPT' >/dev/null 2>&1 || true
+on run argv
+  display alert (item 1 of argv) message (item 2 of argv) as informational buttons {"Đóng"} default button "Đóng"
+end run
+APPLESCRIPT
+  fi
+}
+
+notify_mac() {
+  local title="$1"
+  local msg="$2"
+  [[ "$SILENT" -eq 1 ]] && return 0
+  /usr/bin/osascript - "$title" "$msg" <<'APPLESCRIPT' >/dev/null 2>&1 || true
+on run argv
+  display notification (item 2 of argv) with title (item 1 of argv)
+end run
+APPLESCRIPT
+}
+
+print_help() {
+  cat <<'EOF'
+CobbleVN Setup (macOS Universal — Intel x86_64 & Apple Silicon arm64)
+
+Cách dùng:
+  CobbleVN-Setup                      Mở giao diện cài đặt macOS native
+  CobbleVN-Setup --verify-payload     Kiểm tra chữ ký CVNPACK1 & SHA-256 payload
+  CobbleVN-Setup --silent [tuỳ chọn]  Cài đặt tự động qua dòng lệnh
+  CobbleVN-Setup --verify-install     Kiểm tra toàn vẹn các mod đã cài
+  CobbleVN-Setup --uninstall          Gỡ phiên bản CobbleVN-1.21.1 (giữ nguyên bản khác)
+
+Tuỳ chọn:
+  --dir <path>         Thư mục minecraft (mặc định: ~/Library/Application Support/minecraft)
+  --preset <name>      smooth (mặc định, tối ưu Mac) | full (Chip M + Shader) | lite (Siêu nhẹ)
+  --ram <2..8>         RAM cấp cho game theo GB (mặc định: 4)
+  --server-ip <host>   Ghi đè IP máy chủ thêm vào servers.dat
+  --mirror             Đồng bộ thêm vào thư mục gốc minecraft (cho TLauncher cũ, có backup)
+  --offline-only       Chỉ giải nén gói nhúng sẵn, không tải từ Internet
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --help|-h) print_help; exit 0 ;;
+    --silent|-s) SILENT=1; shift ;;
+    --verify-payload) SILENT=1; ACTION="verify-payload"; shift ;;
+    --verify-install) SILENT=1; ACTION="verify-install"; shift ;;
+    --uninstall) ACTION="uninstall"; shift ;;
+    --offline-only) OFFLINE_ONLY=1; shift ;;
+    --mirror) MIRROR_MODE=1; shift ;;
+    --dir) MC_DIR="${2:-}"; shift 2 ;;
+    --preset) PRESET="${2:-smooth}"; shift 2 ;;
+    --ram) RAM_GB="${2:-4}"; shift 2 ;;
+    --server-ip) SERVER_IP_OVERRIDE="${2:-}"; shift 2 ;;
+    *) log "Cảnh báo: bỏ qua tham số lạ: $1"; shift ;;
+  esac
+done
+
+verify_and_extract_payload() {
+  if [[ ! -f "$PAYLOAD_CVN" ]]; then
+    log "LỖI: Không tìm thấy tệp payload.cvn trong ứng dụng."
+    return 1
+  fi
+  local tline p_off p_len p_sha p_total
+  tline="$(jxa verify-trailer "$PAYLOAD_CVN")"
+  IFS=$'\t' read -r p_off p_len p_sha p_total <<< "$tline"
+
+  TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cobblevn-setup.XXXXXX")"
+  local payload_zip="$TMP_DIR/payload.zip"
+
+  # Cắt chính xác payload ZIP (bỏ 56-byte trailer CVNPACK1)
+  /usr/bin/head -c "$p_len" "$PAYLOAD_CVN" > "$payload_zip"
+  local actual_sha
+  actual_sha="$(sha256_of "$payload_zip")"
+  if [[ "$actual_sha" != "$p_sha" ]]; then
+    log "LỖI: Sai SHA-256 payload (thực tế $actual_sha, kỳ vọng $p_sha)."
+    return 1
+  fi
+
+  local unpacked="$TMP_DIR/unpacked"
+  mkdir -p "$unpacked"
+  /usr/bin/unzip -qq -o "$payload_zip" -d "$unpacked"
+  rm -f "$payload_zip"
+
+  PAYLOAD_OFFSET="$p_off"
+  PAYLOAD_LENGTH="$p_len"
+  PAYLOAD_SHA256="$actual_sha"
+  UNPACKED_DIR="$unpacked"
+  MANIFEST_PATH="$unpacked/payload-manifest.json"
+  return 0
+}
+
+detect_java21_status() {
+  local want_arch="$1"
+  local jhome=""
+  jhome="$(/usr/libexec/java_home -v 21 2>/dev/null || true)"
+  if [[ -z "$jhome" ]]; then
+    echo "Chưa phát hiện Java 21 (Launcher chính thức sẽ tự tải đúng bản)."
+    return 0
+  fi
+  local jbin="$jhome/bin/java"
+  local jfile
+  jfile="$(/usr/bin/file "$jbin" 2>/dev/null || true)"
+  if [[ "$want_arch" == "arm64" ]] && [[ "$jfile" != *"arm64"* ]]; then
+    echo "⚠ Java 21 hiện tại là bản Intel (x86_64) — nên chọn Java 21 ARM64 trong Launcher để mượt hơn."
+  else
+    echo "✓ Đã có Java 21 ($want_arch)."
+  fi
+}
+
+download_one_verified() {
+  local rel_path="$1"
+  local exp_sha1="$2"
+  local exp_sha512="$3"
+  local urls_pipe="$4"
+  local dest="$5"
+
+  mkdir -p "$(dirname "$dest")"
+  local IFS_OLD="$IFS"
+  IFS='|' read -r -a url_list <<< "$urls_pipe"
+  IFS="$IFS_OLD"
+
+  if [[ "${#url_list[@]}" -eq 0 ]]; then
+    log "LỖI: Không có URL tải hợp lệ cho $rel_path"
+    return 1
+  fi
+
+  local attempt=1
+  while [[ "$attempt" -le "$MAX_RETRIES" ]]; do
+    local u_idx=$(( (attempt - 1) % ${#url_list[@]} ))
+    local cur_url="${url_list[$u_idx]}"
+    local part="${dest}.part-$$-${RANDOM}-${attempt}"
+    rm -f "$part"
+
+    local hop=0
+    local ok_hop=0
+    local hdr_file="$TMP_DIR/hdr-$$-${RANDOM}-${attempt}-${idx:-0}.txt"
+    while [[ "$hop" -le 5 ]]; do
+      if ! jxa check-url "$cur_url" >/dev/null 2>&1; then
+        log "BỊ CHẶN: URL ngoài allowlist HTTPS an toàn: $cur_url"
+        rm -f "$hdr_file" "$part"
+        return 1
+      fi
+      local http_code
+      http_code="$(/usr/bin/curl -sS --proto '=https' --tlsv1.2 --connect-timeout 20 --max-time 180 \
+        -A "CobbleVN-macOS-Setup/0.5.2" -D "$hdr_file" -o "$part" -w '%{http_code}' "$cur_url" 2>/dev/null || echo "000")"
+      if [[ "$http_code" == "301" || "$http_code" == "302" || "$http_code" == "303" || "$http_code" == "307" || "$http_code" == "308" ]]; then
+        local loc
+        loc="$(/usr/bin/awk 'BEGIN{IGNORECASE=1} /^location:/{sub(/^[^:]*:[ \t]*/,""); sub(/\r$/,""); print; exit}' "$hdr_file")"
+        rm -f "$part"
+        if [[ -z "$loc" ]]; then break; fi
+        cur_url="$(jxa resolve-redirect "$cur_url" "$loc" 2>/dev/null || true)"
+        if [[ -z "$cur_url" ]]; then
+          log "BỊ CHẶN: Chuyển hướng tới host ngoài allowlist cho $rel_path"
+          rm -f "$hdr_file"
+          return 1
+        fi
+        hop=$((hop + 1))
+        continue
+      fi
+      if [[ "$http_code" == "200" ]]; then
+        ok_hop=1
+      fi
+      break
+    done
+    rm -f "$hdr_file"
+
+    if [[ "$ok_hop" -eq 1 && -f "$part" ]]; then
+      local hash_ok=1
+      if [[ -n "$exp_sha1" ]]; then
+        local got1
+        got1="$(sha1_of "$part")"
+        [[ "$got1" != "$exp_sha1" ]] && hash_ok=0
+      fi
+      if [[ "$hash_ok" -eq 1 && -n "$exp_sha512" ]]; then
+        local got512
+        got512="$(sha512_of "$part")"
+        [[ "$got512" != "$exp_sha512" ]] && hash_ok=0
+      fi
+      if [[ "$hash_ok" -eq 1 ]]; then
+        mv -f "$part" "$dest"
+        return 0
+      fi
+      log "Cảnh báo: Sai checksum SHA cho $rel_path (lần $attempt/$MAX_RETRIES)"
+    fi
+
+    rm -f "$part"
+    if [[ "$attempt" -lt "$MAX_RETRIES" ]]; then
+      sleep $(( attempt * 2 ))
+    fi
+    attempt=$((attempt + 1))
+  done
+
+  log "LỖI: Tải thất bại sau $MAX_RETRIES lần thử: $rel_path"
+  return 1
+}
+
+do_uninstall() {
+  local game_dir="$MC_DIR/versions/$VERSION_ID"
+  local managed="$game_dir/.cobblevn-managed.json"
+  log "Đang gỡ cài đặt $VERSION_ID tại $MC_DIR ..."
+
+  local created_lp="false"
+  local lp_bak=""
+  local tlp_bak=""
+  local mirror_bak=""
+
+  if [[ -f "$managed" ]]; then
+    created_lp="$(jxa manifest-field "$managed" createdLauncherProfiles 2>/dev/null || echo "false")"
+    lp_bak="$(jxa manifest-field "$managed" launcherProfilesBackup 2>/dev/null || true)"
+    tlp_bak="$(jxa manifest-field "$managed" tlauncherProfilesBackup 2>/dev/null || true)"
+    mirror_bak="$(jxa manifest-field "$managed" mirrorBackupDir 2>/dev/null || true)"
+
+    # Xoá các tệp mirror bằng JXA thuần tích hợp sẵn trong macOS
+    while IFS= read -r mrel; do
+      [[ -z "$mrel" ]] && continue
+      local norm
+      norm="$(jxa normalize-rel "$mrel" 2>/dev/null || true)"
+      [[ -n "$norm" && -f "$MC_DIR/$norm" ]] && rm -f "$MC_DIR/$norm"
+    done < <(/usr/bin/osascript -l JavaScript - "$managed" <<'JXA_EOF'
+ObjC.import("Foundation");
+function run(argv) {
+  var s = $.NSString.stringWithContentsOfFileEncodingError(argv[0], $.NSUTF8StringEncoding, null);
+  if (s.isNil()) return "";
+  var obj = JSON.parse(ObjC.unwrap(s));
+  return Array.isArray(obj.mirroredFiles) ? obj.mirroredFiles.join("\n") : "";
+}
+JXA_EOF
+)
+  fi
+
+  jxa remove-profile "$MC_DIR/launcher_profiles.json" "$created_lp" "$lp_bak"
+  jxa remove-profile "$MC_DIR/TLauncherProfiles.json" "false" "$tlp_bak"
+
+  if [[ -n "$mirror_bak" && -d "$mirror_bak" && "$mirror_bak" == "$MC_DIR/"* ]]; then
+    cp -Rf "$mirror_bak/." "$MC_DIR/" 2>/dev/null || true
+    rm -rf "$mirror_bak"
+    log "Đã khôi phục bản sao lưu từ $(basename "$mirror_bak")."
+  fi
+
+  if [[ -d "$game_dir" ]]; then
+    rm -rf "$game_dir"
+    log "Đã xoá thư mục phiên bản: $game_dir"
+  else
+    log "Không tìm thấy thư mục $game_dir (có thể đã gỡ trước đó)."
+  fi
+
+  show_alert "BowCobble VN · Gỡ cài đặt hoàn tất" "Đã gỡ sạch phiên bản $VERSION_ID. Các phiên bản Minecraft và world khác của bạn vẫn được giữ nguyên."
+}
+
+do_verify_install() {
+  verify_and_extract_payload
+  local mr_entry game_dir
+  mr_entry="$(jxa manifest-field "$MANIFEST_PATH" mrpackEntry)"
+  game_dir="$MC_DIR/versions/$VERSION_ID"
+  local mr_dir="$TMP_DIR/mr"
+  mkdir -p "$mr_dir"
+  /usr/bin/unzip -qq -o "$UNPACKED_DIR/$mr_entry" "modrinth.index.json" -d "$mr_dir"
+
+  local ok_cnt=0 miss_cnt=0 bad_cnt=0
+  local plan_file="$TMP_DIR/plan.tsv"
+  jxa plan-mrpack "$mr_dir/modrinth.index.json" "full" > "$plan_file"
+  while IFS=$'\t' read -r rel sha1 sha512 fsize req urls; do
+    [[ -z "$rel" ]] && continue
+    local fp="$game_dir/$rel"
+    if [[ ! -f "$fp" ]]; then
+      if [[ "$req" == "1" ]]; then
+        miss_cnt=$((miss_cnt + 1))
+        log "THIẾU: $rel"
+      fi
+      continue
+    fi
+    if [[ -n "$sha1" && "$(sha1_of "$fp")" != "$sha1" ]]; then
+      bad_cnt=$((bad_cnt + 1))
+      log "SAI SHA-1: $rel"
+    else
+      ok_cnt=$((ok_cnt + 1))
+    fi
+  done < "$plan_file"
+
+  local rp_sha
+  rp_sha="$(jxa manifest-field "$MANIFEST_PATH" cobbleVnResourcePackSha1)"
+  if [[ -f "$game_dir/resourcepacks/CobbleVN-resourcepack.zip" && "$(sha1_of "$game_dir/resourcepacks/CobbleVN-resourcepack.zip")" == "$rp_sha" ]]; then
+    ok_cnt=$((ok_cnt + 1))
+  else
+    miss_cnt=$((miss_cnt + 1))
+    log "THIẾU/LỖI: resourcepacks/CobbleVN-resourcepack.zip"
+  fi
+
+  log "VERIFY_INSTALL ok=$ok_cnt missing=$miss_cnt corrupted=$bad_cnt"
+  show_alert "BowCobble VN · Kết quả kiểm tra" "Hợp lệ: $ok_cnt tệp
+Thiếu: $miss_cnt tệp
+Lỗi checksum: $bad_cnt tệp
+
+Nếu có tệp thiếu/lỗi, hãy mở lại CobbleVN Setup và chọn 'Cài đặt / Cập nhật' để tự sửa."
+  [[ "$miss_cnt" -eq 0 && "$bad_cnt" -eq 0 ]]
+}
+
+do_install() {
+  verify_and_extract_payload
+
+  local ver srv_name srv_ip mr_entry rp_sha
+  ver="$(jxa manifest-field "$MANIFEST_PATH" version)"
+  srv_name="$(jxa manifest-field "$MANIFEST_PATH" serverName)"
+  srv_ip="$(jxa manifest-field "$MANIFEST_PATH" serverIp)"
+  mr_entry="$(jxa manifest-field "$MANIFEST_PATH" mrpackEntry)"
+  rp_sha="$(jxa manifest-field "$MANIFEST_PATH" cobbleVnResourcePackSha1)"
+  [[ -n "$SERVER_IP_OVERRIDE" ]] && srv_ip="$SERVER_IP_OVERRIDE"
+
+  local uname_m proc_trans total_mem arch_json arch_code arch_label java_hint
+  uname_m="$(uname -m)"
+  proc_trans="$(/usr/sbin/sysctl -in sysctl.proc_translated 2>/dev/null || echo "0")"
+  total_mem="$(/usr/sbin/sysctl -n hw.memsize 2>/dev/null || echo "8589934592")"
+  arch_json="$(jxa detect-arch "$uname_m" "$proc_trans")"
+  arch_label="$(/usr/bin/osascript -l JavaScript - "$arch_json" <<'JXA_EOF'
+function run(a){ return JSON.parse(a[0]).label; }
+JXA_EOF
+)"
+  arch_code="$(/usr/bin/osascript -l JavaScript - "$arch_json" <<'JXA_EOF'
+function run(a){ return JSON.parse(a[0]).arch; }
+JXA_EOF
+)"
+  java_hint="$(detect_java21_status "$arch_code")"
+  if [[ -z "$RAM_GB" ]]; then
+    RAM_GB="$(jxa recommend-ram "$total_mem")"
+  fi
+
+  local game_dir="$MC_DIR/versions/$VERSION_ID"
+  mkdir -p "$game_dir/mods" "$game_dir/resourcepacks" "$game_dir/shaderpacks" "$game_dir/config"
+
+  log "=== Bắt đầu cài đặt BowCobble VN v$ver (macOS · $arch_label) ==="
+  log "Thư mục game: $game_dir | Preset: $PRESET | RAM: ${RAM_GB}G | IP: $srv_ip"
+  log "$java_hint"
+  notify_mac "BowCobble VN Setup" "Đang cài đặt v$ver ($PRESET · RAM ${RAM_GB} GB)..."
+
+  # 1. Version JSON & TLauncherAdditional.json
+  cp -f "$UNPACKED_DIR/version/CobbleVN-1.21.1.json" "$game_dir/CobbleVN-1.21.1.json"
+  cp -f "$UNPACKED_DIR/version/TLauncherAdditional.json" "$game_dir/TLauncherAdditional.json"
+
+  # 2. Extract mrpack index & overrides/
+  local mr_dir="$TMP_DIR/mr"
+  mkdir -p "$mr_dir"
+  /usr/bin/unzip -qq -o "$UNPACKED_DIR/$mr_entry" -d "$mr_dir"
+
+  local overrides_cnt=0
+  if [[ -d "$mr_dir/overrides" ]]; then
+    cp -Rf "$mr_dir/overrides/." "$game_dir/"
+    overrides_cnt="$(find "$mr_dir/overrides" -type f | wc -l | tr -d ' ')"
+    log "Đã áp dụng $overrides_cnt tệp cấu hình & giao diện CobbleVN."
+  fi
+
+  local managed_tsv="$TMP_DIR/managed.tsv"
+  : > "$managed_tsv"
+
+  # 3. CobbleVN custom Resource Pack (verified SHA-1)
+  local rp_dst="$game_dir/resourcepacks/CobbleVN-resourcepack.zip"
+  local rp_src="$UNPACKED_DIR/resourcepacks/CobbleVN-resourcepack.zip"
+  local skipped=0 extracted=0 downloaded=0 offline_skipped=0 extras_cnt=0
+
+  if [[ -f "$rp_dst" && "$(sha1_of "$rp_dst")" == "$rp_sha" ]]; then
+    skipped=$((skipped + 1))
+  else
+    cp -f "$rp_src" "$rp_dst"
+    local got_rp
+    got_rp="$(sha1_of "$rp_dst")"
+    if [[ "$got_rp" != "$rp_sha" ]]; then
+      log "LỖI: Sai SHA-1 CobbleVN-resourcepack.zip ($got_rp != $rp_sha)"
+      return 1
+    fi
+    extracted=$((extracted + 1))
+  fi
+  printf 'resourcepacks/CobbleVN-resourcepack.zip\t%s\tembedded\n' "$rp_sha" >> "$managed_tsv"
+
+  # 4. Custom extras mods/resourcepacks/shaderpacks
+  for sub in mods resourcepacks shaderpacks; do
+    if [[ -d "$UNPACKED_DIR/extras/$sub" ]]; then
+      while IFS= read -r -d '' ef; do
+        local bn
+        bn="$(basename "$ef")"
+        local esha
+        esha="$(sha1_of "$ef")"
+        local edst="$game_dir/$sub/$bn"
+        if [[ ! -f "$edst" || "$(sha1_of "$edst")" != "$esha" ]]; then
+          cp -f "$ef" "$edst"
+        fi
+        printf '%s/%s\t%s\textras\n' "$sub" "$bn" "$esha" >> "$managed_tsv"
+        extras_cnt=$((extras_cnt + 1))
+      done < <(find "$UNPACKED_DIR/extras/$sub" -maxdepth 1 -type f -print0)
+    fi
+  done
+  log "Đã cài $extras_cnt tệp mở rộng riêng của CobbleVN."
+
+  # 5. Plan & sync Modrinth entries (incremental SHA-1 + parallel verified HTTPS download)
+  local plan_file="$TMP_DIR/plan.tsv"
+  local meta_json
+  jxa plan-mrpack "$mr_dir/modrinth.index.json" "$PRESET" > "$plan_file"
+  meta_json="$(jxa plan-meta "$mr_dir/modrinth.index.json" "$PRESET")"
+
+  local dl_queue="$TMP_DIR/dl_queue.tsv"
+  : > "$dl_queue"
+  while IFS=$'\t' read -r rel sha1 sha512 fsize req urls; do
+    [[ -z "$rel" ]] && continue
+    printf '%s\t%s\tmrpack\n' "$rel" "$sha1" >> "$managed_tsv"
+    local dst="$game_dir/$rel"
+    if [[ -f "$dst" && -n "$sha1" && "$(sha1_of "$dst")" == "$sha1" ]]; then
+      skipped=$((skipped + 1))
+      continue
+    fi
+    local bundled="$UNPACKED_DIR/bundle/$rel"
+    if [[ -f "$bundled" ]]; then
+      mkdir -p "$(dirname "$dst")"
+      cp -f "$bundled" "$dst"
+      extracted=$((extracted + 1))
+      continue
+    fi
+    if [[ "$OFFLINE_ONLY" -eq 1 ]]; then
+      offline_skipped=$((offline_skipped + 1))
+      continue
+    fi
+    printf '%s\t%s\t%s\t%s\n' "$rel" "$sha1" "$sha512" "$urls" >> "$dl_queue"
+  done < "$plan_file"
+
+  local q_total
+  q_total="$(wc -l < "$dl_queue" | tr -d ' ')"
+  if [[ "$q_total" -gt 0 ]]; then
+    log "Đang tải $q_total tệp chuẩn Modrinth ($MAX_WORKERS luồng song song, xác thực SHA-1/SHA-512)..."
+    local fail_dir="$TMP_DIR/fails"
+    local ok_dir="$TMP_DIR/oks"
+    mkdir -p "$fail_dir" "$ok_dir"
+    local idx=0
+    local active_pids=()
+    while IFS=$'\t' read -r rel sha1 sha512 urls; do
+      [[ -z "$rel" ]] && continue
+      idx=$((idx + 1))
+      while [[ "${#active_pids[@]}" -ge "$MAX_WORKERS" ]]; do
+        local next_pids=()
+        for pid in ${active_pids[@]+"${active_pids[@]}"}; do
+          if kill -0 "$pid" 2>/dev/null; then
+            next_pids+=("$pid")
+          fi
+        done
+        if [[ "${#next_pids[@]}" -gt 0 ]]; then
+          active_pids=("${next_pids[@]}")
+        else
+          active_pids=()
+        fi
+        [[ "${#active_pids[@]}" -ge "$MAX_WORKERS" ]] && sleep 0.15
+      done
+      (
+        if download_one_verified "$rel" "$sha1" "$sha512" "$urls" "$game_dir/$rel"; then
+          : > "$ok_dir/$idx"
+          if (( idx % 15 == 0 || idx == q_total )); then
+            local done_now
+            done_now="$(ls -1 "$ok_dir" 2>/dev/null | wc -l | tr -d ' ')"
+            log "  Tiến độ tải: $done_now / $q_total tệp..."
+          fi
+        else
+          printf '%s\n' "$rel" > "$fail_dir/$idx"
+        fi
+      ) &
+      active_pids+=("$!")
+    done < "$dl_queue"
+    wait || true
+
+    downloaded="$(ls -1 "$ok_dir" 2>/dev/null | wc -l | tr -d ' ')"
+    local fail_cnt
+    fail_cnt="$(ls -1 "$fail_dir" 2>/dev/null | wc -l | tr -d ' ')"
+    if [[ "$fail_cnt" -gt 0 ]]; then
+      local sample_fails
+      sample_fails="$(cat "$fail_dir"/* 2>/dev/null | head -n 5)"
+      log "LỖI: Không tải được $fail_cnt tệp:\n$sample_fails"
+      show_alert "CobbleVN · Lỗi tải tệp" "Không tải được $fail_cnt/$q_total tệp (kiểm tra kết nối mạng rồi mở lại bộ cài để tiếp tục tải bù):
+
+$sample_fails
+
+Log chi tiết: $LOG_FILE"
+      return 1
+    fi
+    log "Đã tải & xác thực xong $downloaded/$q_total tệp."
+  fi
+
+  # 6. Clean up obsolete managed files from previous versions (only when SHA-1 matches)
+  local prev_managed="$game_dir/.cobblevn-managed.json"
+  local obsolete_removed=0
+  if [[ -f "$prev_managed" ]]; then
+    while IFS=$'\t' read -r orel osha; do
+      [[ -z "$orel" ]] && continue
+      local ofp="$game_dir/$orel"
+      if [[ -f "$ofp" && "$(sha1_of "$ofp")" == "$osha" ]]; then
+        rm -f "$ofp"
+        obsolete_removed=$((obsolete_removed + 1))
+        log "Đã dọn tệp cũ: $orel"
+      fi
+    done < <(jxa diff-obsolete "$prev_managed" "$managed_tsv")
+  fi
+
+  # 7. Patch options.txt (preserve keybinds, put file/CobbleVN-resourcepack.zip LAST!)
+  local hd_packs_json shader_file enable_shaders
+  hd_packs_json="$(/usr/bin/osascript -l JavaScript - "$meta_json" <<'JXA_EOF'
+function run(a){ return JSON.stringify(JSON.parse(a[0]).hdPacks || []); }
+JXA_EOF
+)"
+  shader_file="$(/usr/bin/osascript -l JavaScript - "$meta_json" <<'JXA_EOF'
+function run(a){ return JSON.parse(a[0]).shaderPack || "ComplementaryUnbound_r5.10.zip"; }
+JXA_EOF
+)"
+  enable_shaders="$(/usr/bin/osascript -l JavaScript - "$meta_json" <<'JXA_EOF'
+function run(a){ return JSON.parse(a[0]).enableShaders ? "true" : "false"; }
+JXA_EOF
+)"
+
+  jxa patch-options "$game_dir/options.txt" "$hd_packs_json" "$PRESET"
+  jxa patch-iris "$game_dir/config/iris.properties" "$enable_shaders" "$shader_file"
+  jxa patch-servers "$game_dir/servers.dat" "$srv_name" "$srv_ip"
+  log "Đã cấu hình options.txt, iris.properties (enableShaders=$enable_shaders) & servers.dat."
+
+  # 8. Upsert Official Launcher & TLauncher profiles
+  local ts
+  ts="$(date '+%Y%m%d-%H%M%S')"
+  local lp_res lp_state lp_bak created_lp="false"
+  lp_res="$(jxa upsert-profile "$MC_DIR/launcher_profiles.json" "$VERSION_ID" "$srv_name" "$game_dir" "$RAM_GB" "true" "$ts")"
+  IFS=$'\t' read -r lp_state lp_bak <<< "$lp_res"
+  [[ "$lp_state" == "CREATED" ]] && created_lp="true"
+
+  local tlp_bak=""
+  if [[ -f "$MC_DIR/TLauncherProfiles.json" ]]; then
+    local tlp_res tlp_state
+    tlp_res="$(jxa upsert-profile "$MC_DIR/TLauncherProfiles.json" "$VERSION_ID" "$srv_name" "$game_dir" "$RAM_GB" "false" "$ts")"
+    IFS=$'\t' read -r tlp_state tlp_bak <<< "$tlp_res"
+  fi
+
+  # 9. Optional TLauncher root mirror mode (with backup)
+  local mirror_bak=""
+  local mirrored_list="$TMP_DIR/mirrored.txt"
+  : > "$mirrored_list"
+  if [[ "$MIRROR_MODE" -eq 1 ]]; then
+    mirror_bak="$MC_DIR/cobblevn-backup-$ts"
+    mkdir -p "$mirror_bak"
+    if [[ -d "$MC_DIR/mods" ]]; then
+      mkdir -p "$mirror_bak/mods"
+      find "$MC_DIR/mods" -maxdepth 1 -type f -name '*.jar' -exec mv -f {} "$mirror_bak/mods/" \;
+    fi
+    while IFS=$'\t' read -r mrel msha msrc; do
+      [[ -z "$mrel" ]] && continue
+      [[ ! -f "$game_dir/$mrel" ]] && continue
+      mkdir -p "$(dirname "$MC_DIR/$mrel")"
+      if [[ -f "$MC_DIR/$mrel" ]]; then
+        mkdir -p "$(dirname "$mirror_bak/$mrel")"
+        cp -f "$MC_DIR/$mrel" "$mirror_bak/$mrel"
+      fi
+      cp -f "$game_dir/$mrel" "$MC_DIR/$mrel"
+      printf '%s\n' "$mrel" >> "$mirrored_list"
+    done < "$managed_tsv"
+    jxa patch-options "$MC_DIR/options.txt" "$hd_packs_json" "$PRESET"
+    jxa patch-servers "$MC_DIR/servers.dat" "$srv_name" "$srv_ip"
+    log "Đã đồng bộ sang thư mục gốc minecraft (backup: $mirror_bak)."
+  fi
+
+  # 10. Persist .cobblevn-managed.json
+  local meta_out_json
+  meta_out_json="$(/usr/bin/osascript -l JavaScript - "$ver" "$VERSION_ID" "$PRESET" "$RAM_GB" "$srv_ip" "$arch_code" "$created_lp" "$lp_bak" "$tlp_bak" "$mirror_bak" "$MIRROR_MODE" <<'JXA_EOF'
+function run(a) {
+  return JSON.stringify({
+    version: a[0],
+    versionId: a[1],
+    preset: a[2],
+    ramGb: Number(a[3]),
+    serverIp: a[4],
+    platform: "macos-" + a[5],
+    createdLauncherProfiles: a[6] === "true",
+    launcherProfilesBackup: a[7] || "",
+    tlauncherProfilesBackup: a[8] || "",
+    mirrorBackupDir: a[9] || "",
+    launcherMode: a[10] === "1" ? "TLauncherMirror" : "AutoIsolated"
+  });
+}
+JXA_EOF
+)"
+  jxa write-managed "$prev_managed" "$meta_out_json" "$managed_tsv" "$mirrored_list"
+
+  log "INSTALL_OK versionId=$VERSION_ID arch=$arch_code preset=$PRESET ram=${RAM_GB}G extracted=$extracted downloaded=$downloaded skipped=$skipped offlineSkipped=$offline_skipped extras=$extras_cnt overrides=$overrides_cnt obsolete=$obsolete_removed"
+  notify_mac "CobbleVN · Cài đặt thành công!" "Mở Minecraft Launcher và chọn phiên bản $VERSION_ID."
+
+  show_alert "CobbleVN · Cài đặt hoàn tất!" "Đã cài đặt thành công CobbleVN · Vĩnh Hà v$ver!
+
+• Máy Mac: $arch_label
+• Phiên bản: $VERSION_ID (RAM ${RAM_GB} GB · Mức: $PRESET)
+• Máy chủ đã thêm sẵn: $srv_ip
+• Tệp: tải mới $downloaded · giải nén $extracted · giữ nguyên $skipped · mở rộng $extras_cnt
+• $java_hint
+
+Bước tiếp theo:
+1. Mở Minecraft Launcher (hoặc TLauncher)
+2. Chọn hồ sơ '$srv_name' ($VERSION_ID)
+3. Bấm Play và vào Multiplayer!"
+}
+
+run_gui_wizard() {
+  local uname_m proc_trans total_mem total_gb rec_ram arch_json arch_label arch_code java_hint
+  uname_m="$(uname -m)"
+  proc_trans="$(/usr/sbin/sysctl -in sysctl.proc_translated 2>/dev/null || echo "0")"
+  total_mem="$(/usr/sbin/sysctl -n hw.memsize 2>/dev/null || echo "8589934592")"
+  total_gb=$(( total_mem / 1073741824 ))
+  rec_ram="$(jxa recommend-ram "$total_mem")"
+  arch_json="$(jxa detect-arch "$uname_m" "$proc_trans")"
+  arch_label="$(/usr/bin/osascript -l JavaScript - "$arch_json" <<'JXA_EOF'
+function run(a){ return JSON.parse(a[0]).label; }
+JXA_EOF
+)"
+  arch_code="$(/usr/bin/osascript -l JavaScript - "$arch_json" <<'JXA_EOF'
+function run(a){ return JSON.parse(a[0]).arch; }
+JXA_EOF
+)"
+  java_hint="$(detect_java21_status "$arch_code")"
+
+  local chosen_action
+  chosen_action="$(/usr/bin/osascript - "$arch_label" "$total_gb" "$java_hint" "$APP_ICON" <<'APPLESCRIPT' 2>/dev/null || true
+on run argv
+  set archLbl to item 1 of argv
+  set ramTot to item 2 of argv
+  set jHint to item 3 of argv
+  set iconFile to POSIX file (item 4 of argv)
+  set promptText to "Chào mừng tới bộ cài CobbleVN · Vĩnh Hà (macOS Universal)
+
+• Chip: " & archLbl & "
+• RAM máy: " & ramTot & " GB
+• " & jHint & "
+
+Chọn thao tác bạn muốn thực hiện:"
+  set res to button returned of (display dialog promptText with title "CobbleVN Setup · macOS" buttons {"Gỡ cài đặt", "Kiểm tra tệp", "Cài đặt / Cập nhật"} default button "Cài đặt / Cập nhật" with icon iconFile)
+  return res
+end run
+APPLESCRIPT
+)"
+
+  [[ -z "$chosen_action" ]] && exit 0
+
+  if [[ "$chosen_action" == "Gỡ cài đặt" ]]; then
+    local confirm_rm
+    confirm_rm="$(/usr/bin/osascript <<'APPLESCRIPT' 2>/dev/null || true
+button returned of (display dialog "Bạn chắc chắn muốn gỡ phiên bản CobbleVN-1.21.1? (Các phiên bản Minecraft khác và world cá nhân được giữ nguyên.)" with title "Xác nhận gỡ cài đặt" buttons {"Huỷ", "Gỡ cài đặt"} default button "Huỷ" with icon caution)
+APPLESCRIPT
+)"
+    [[ "$confirm_rm" == "Gỡ cài đặt" ]] && do_uninstall
+    exit 0
+  fi
+
+  if [[ "$chosen_action" == "Kiểm tra tệp" ]]; then
+    do_verify_install
+    exit $?
+  fi
+
+  local preset_choice
+  preset_choice="$(/usr/bin/osascript <<'APPLESCRIPT' 2>/dev/null || true
+set itemsList to {"Mượt — Khuyên dùng cho Mac (tắt Shader, đủ pack đẹp)", "Đầy đủ — Chip M1–M4 + bật Shader", "Siêu nhẹ — Mac Intel cũ / RAM 8 GB"}
+set picked to choose from list itemsList with title "BowCobble VN Setup · Chọn cấu hình" with prompt "Chọn mức đồ hoạ phù hợp với máy Mac của bạn (macOS dùng OpenGL 4.1):" default items {item 1 of itemsList} OK button name "Tiếp tục" cancel button name "Huỷ"
+if picked is false then return ""
+return item 1 of picked
+APPLESCRIPT
+)"
+  [[ -z "$preset_choice" ]] && exit 0
+  case "$preset_choice" in
+    "Đầy đủ"*) PRESET="full" ;;
+    "Siêu nhẹ"*) PRESET="lite" ;;
+    *) PRESET="smooth" ;;
+  esac
+
+  local ram_choice
+  ram_choice="$(/usr/bin/osascript - "$rec_ram" <<'APPLESCRIPT' 2>/dev/null || true
+on run argv
+  set defRam to (item 1 of argv) & " GB"
+  set itemsList to {"3 GB", "4 GB", "5 GB", "6 GB"}
+  set picked to choose from list itemsList with title "BowCobble VN Setup · Chọn RAM" with prompt "Chọn dung lượng RAM cấp cho game (khuyên dùng: " & defRam & "):" default items {defRam} OK button name "Bắt đầu cài" cancel button name "Huỷ"
+  if picked is false then return ""
+  return item 1 of picked
+end run
+APPLESCRIPT
+)"
+  [[ -z "$ram_choice" ]] && exit 0
+  RAM_GB="${ram_choice%% *}"
+
+  do_install
+}
+
+case "$ACTION" in
+  verify-payload)
+    verify_and_extract_payload
+    /usr/bin/osascript -l JavaScript - "$PAYLOAD_OFFSET" "$PAYLOAD_LENGTH" "$PAYLOAD_SHA256" "$MANIFEST_PATH" <<'JXA_EOF'
+ObjC.import("Foundation");
+function run(a) {
+  var s = $.NSString.stringWithContentsOfFileEncodingError(a[3], $.NSUTF8StringEncoding, null);
+  return JSON.stringify({
+    ok: true,
+    magic: "CVNPACK1",
+    payloadOffset: Number(a[0]),
+    payloadLength: Number(a[1]),
+    payloadSha256: a[2],
+    manifest: JSON.parse(ObjC.unwrap(s))
+  }, null, 2);
+}
+JXA_EOF
+    ;;
+  verify-install)
+    do_verify_install
+    ;;
+  uninstall)
+    do_uninstall
+    ;;
+  install)
+    if [[ "$SILENT" -eq 1 ]]; then
+      do_install
+    else
+      run_gui_wizard
+    fi
+    ;;
+esac
