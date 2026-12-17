@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none';" />
+    <title>BowCobble</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="island">
+      <div class="drag-strip"></div>
+      <div class="breeze" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <header>
+        <button id="accountCurrent" class="profile" aria-haspopup="dialog" disabled>
+          <svg class="portrait" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="#64cfe4" d="M0 0h16v16H0z"/>
+            <path fill="#196da0" d="M0 12h16v4H0z"/>
+            <path fill="#552d2b" d="M2 3h12v11H2z"/>
+            <path fill="#ffbc81" d="M3 7h10v6H3zM5 13h6v1H5z"/>
+            <path fill="#331f30" d="M4 9h2v2H4zM10 9h2v2H10zM3 7h4v1H3zM10 7h2v1h-2z"/>
+            <path fill="#c36456" d="M7 12h2v1H7z"/>
+            <path fill="#e84c40" d="M3 2h10v4H3zM5 1h6v1H5zM1 5h14v2H1z"/>
+            <path fill="#fffbe0" d="M7 2h2v1H7zM6 3h4v2H6zM3 5h10v1H3z"/>
+          </svg>
+          <span id="profileName">Tài khoản</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="tools">
+          <button class="gold" data-link="topupUrl">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 6v4m8-1a6.5 6.5 0 1 1-7 7m6-2 2 2-2 2"/></svg>
+            Nạp Point
+          </button>
+          <button class="gear" data-view="settings" aria-haspopup="dialog" title="Cài đặt" aria-label="Cài đặt">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-.6 2.5-2 1.1L5 5l-2 3.5L4.8 11v2L3 15.5 5 19l2.4-.6 2 1.1L10 22h4l.6-2.5 2-1.1 2.4.6 2-3.5-1.8-2.5v-2L21 8.5 19 5l-2.4.6-2-1.1L14 2Z"/><circle cx="12" cy="12" r="3.4"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <h1><button class="wordmark" data-link="siteUrl" aria-label="BowCobble · Mở website"><span>Bow</span>Cobble</button></h1>
+
+      <div class="hero-meta">
+        <div class="pill-row">
+          <span id="lblMetaSummary" class="meta-pill">Launcher v1.0.8 · Pack 0.6.0 · Cobblemon 1.8.4</span>
+          <span id="pillOffline" class="meta-pill offline hidden" title="Không kết nối được máy chủ cập nhật">Ngoại tuyến</span>
+          <button id="btnChangelog" class="meta-btn" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 4.6L19 9.5l-5.1 1.9L12 16l-1.9-4.6L5 9.5l5.1-1.9L12 3Z"/></svg>
+            Tin mới
+          </button>
+        </div>
+      </div>
+
+      <footer>
+        <button data-link="discordInviteUrl" id="btnDiscordLink" class="discord">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028ZM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z" /></svg> Discord
+        </button>
+        <div class="launch">
+          <div id="errorBox" class="notice hidden" role="alert">
+            <span id="errorText"></span>
+            <button id="btnErrorOpenWeb" class="hidden">Mở trang tải</button>
+            <button id="btnErrorCrash" class="hidden">Báo cáo lỗi</button>
+            <button id="btnViewErrorLog" data-view="logs">Nhật ký</button>
+            <button id="dismissError" aria-label="Đóng thông báo">×</button>
+          </div>
+          <div id="toastBox" class="toast hidden" role="status"></div>
+          <div id="progress" class="notice hidden" role="status">
+            <span id="lblProgressText">Đang chuẩn bị…</span><b id="lblProgressPct"></b>
+            <button id="btnCancel" class="hidden">Hủy tải</button>
+            <span id="lblProgressDetail" class="progress-detail"></span>
+            <progress id="progressFill" max="100" value="0" aria-label="Tiến độ"></progress>
+          </div>
+          <button id="btnPlay" class="gold" disabled>
+            <svg id="iconPlay" viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M5 4a2 2 0 0 1 3-1.7l13 8a2 2 0 0 1 0 3.4l-13 8A2 2 0 0 1 5 20Z"/></svg>
+            <svg id="iconUpdate" viewBox="0 0 24 24" aria-hidden="true" class="hidden"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
+            <span id="lblPlayText">Chơi ngay</span>
+          </button>
+          <button id="btnStopGame" class="hidden">Dừng game</button>
+          <div class="presence">
+            <i id="serverDot"></i><span id="lblServerOnline">Đang kết nối…</span>
+            <button id="btnPlayDirect" class="link-btn hidden" title="Bỏ qua cập nhật trước và đồng bộ khi mở game">Mở luôn</button>
+          </div>
+        </div>
+        <button data-link="guideUrl" class="guide">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 2 4v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v15"/></svg>
+          Hướng dẫn
+        </button>
+      </footer>
+
+      <div id="forceUpdateOverlay" class="force-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="forceUpdateTitle">
+        <div class="force-card">
+          <span class="force-badge">Bắt buộc cập nhật</span>
+          <h2 id="forceUpdateTitle">Cần nâng cấp BowCobble Launcher</h2>
+          <p id="forceUpdateDesc">Phiên bản hiện tại đã cũ hơn mức tối thiểu. Hãy cập nhật để tiếp tục chơi.</p>
+          <div id="forceProgressWrap" class="self-update-progress hidden">
+            <div class="self-update-meta">
+              <span id="lblForceDetail">Đang tải…</span>
+              <b id="lblForcePct">0%</b>
+            </div>
+            <progress id="forceBar" max="100" value="0" aria-label="Tiến độ cập nhật bắt buộc"></progress>
+          </div>
+          <p id="forceUpdateMsg" class="force-msg hidden"></p>
+          <div class="force-actions">
+            <button id="btnForceUpdate" class="gold">Cập nhật</button>
+            <button id="btnForceCancel" class="hidden">Hủy</button>
+            <button id="btnForceOpenWeb" class="secondary hidden">Mở trang tải</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <dialog id="preferences" aria-label="Cài đặt và nhật ký">
+      <div class="heading">
+        <div class="tabs">
+          <button data-view="settings" class="active">Cài đặt</button>
+          <button data-view="logs">Nhật ký</button>
+        </div>
+        <button class="close" aria-label="Đóng">×</button>
+      </div>
+      <section id="view-settings" class="view active">
+        <div class="line"><label for="rngRam">Bộ nhớ RAM</label><b id="lblRamVal"></b></div>
+        <input type="range" id="rngRam" min="2" max="12" step="1" disabled />
+        <p id="lblRamHint" aria-live="polite"></p>
+        <h3>Đồ họa</h3>
+        <div class="options">
+          <button class="preset-card" data-preset="lite">Siêu nhẹ<small>Máy cấu hình thấp</small></button>
+          <button class="preset-card" data-preset="smooth">Mượt<small>Khuyên dùng</small></button>
+          <button class="preset-card" data-preset="full">Đầy đủ<small>Bật shader</small></button>
+        </div>
+        <label class="check"><input type="checkbox" id="chkQuickPlay" /> Vào thẳng máy chủ khi chơi</label>
+        <label class="check"><input type="checkbox" id="chkCloseOnLaunch" /> Thu nhỏ launcher khi game mở</label>
+        <h3>Cập nhật &amp; bảo trì</h3>
+        <div class="maint-grid">
+          <button id="btnCheckUpdates">Kiểm tra cập nhật</button>
+          <button id="btnRepairPack">Sửa lỗi tệp</button>
+          <button id="btnResetLite">Khôi phục Lite mặc định</button>
+          <button id="btnOpenCrashReport">Mở báo cáo lỗi crash</button>
+        </div>
+        <p id="lblMaintStatus" class="maint-status" aria-live="polite"></p>
+        <details>
+          <summary>Nâng cao</summary>
+          <label>Đường dẫn Java 21<input id="inpCustomJava" placeholder="Tự động tải Java" /></label>
+          <label>Cổng cập nhật<input id="inpPortalUrl" placeholder="https://bowcobble.io.vn" /></label>
+          <div class="line"><code id="lblServerIp">play.bowcobble.io.vn:25568</code><button id="btnCopyIp">Sao chép IP</button></div>
+          <p><span id="pillVersion"></span> · <span id="pillPackVer"></span> · <span id="lblDockFiles"></span></p>
+        </details>
+        <div class="line">
+          <button id="btnOpenGameDirSettings">Thư mục game</button>
+          <span id="lblSavedOk" role="status" class="hidden">Đã lưu</span>
+          <button id="btnSaveSettings" class="gold">Lưu cài đặt</button>
+        </div>
+      </section>
+      <section id="view-logs" class="view">
+        <pre id="logConsole">Chưa có nhật ký.</pre>
+        <div class="line">
+          <div class="line-group">
+            <button id="btnOpenDirLogs">Thư mục game</button>
+            <button id="btnOpenCrashLogs">Mở báo cáo lỗi crash</button>
+          </div>
+          <button id="btnCopyLogs" class="gold">Sao chép nhật ký</button>
+        </div>
+      </section>
+      <p class="version">BowCobble <span id="lblLauncherVer"></span> · <span id="lblPlatform"></span></p>
+    </dialog>
+
+    <dialog id="changelogModal" aria-labelledby="changelogHeading">
+      <div class="heading">
+        <h2 id="changelogHeading">Tin mới &amp; thay đổi</h2>
+        <button class="close" aria-label="Đóng">×</button>
+      </div>
+      <div id="changelogBannerWrap" class="changelog-banner">
+        <img id="imgUpdateBanner" src="../../assets/update-banner.jpg" alt="Cập nhật BowCobble mới nhất" />
+        <div class="changelog-banner-cap">
+          <span id="lblBannerVer">Pack 0.6.0</span>
+          <strong id="lblBannerTitle">BowCobble · Vĩnh Hà</strong>
+        </div>
+      </div>
+      <div id="changelogList" class="changelog-list"></div>
+    </dialog>
+
+    <dialog id="accountModal" aria-labelledby="accountHeading">
+      <div class="heading"><h2 id="accountHeading">Tài khoản</h2><button class="close" aria-label="Đóng">×</button></div>
+      <div id="accountList"></div>
+      <div class="tabs">
+        <button class="modal-tab active" data-auth-tab="offline">Tên nhân vật</button>
+        <button class="modal-tab" id="tabMicrosoft" data-auth-tab="microsoft">Microsoft</button>
+      </div>
+      <div id="authTabOffline" class="auth-pane active">
+        <input id="inpOfflineName" aria-label="Tên nhân vật" maxlength="16" placeholder="Nhập tên nhân vật" autocomplete="off" />
+        <p>Dùng 3–16 chữ cái không dấu, số hoặc dấu gạch dưới.</p>
+        <div id="offlineErr" role="alert" class="hidden"></div>
+        <button id="btnSubmitOffline" class="gold">Thêm tài khoản</button>
+      </div>
+      <div id="authTabMicrosoft" class="auth-pane">
+        <p id="lblMsHint">Dùng tài khoản Microsoft có Minecraft Java Edition.</p>
+        <div id="msStepStart"><button id="btnStartMsLogin" class="gold">Đăng nhập Microsoft</button></div>
+        <div id="msStepCode" class="hidden">
+          <p>Nhập mã sau trên trang Microsoft</p>
+          <strong id="lblMsCode"></strong>
+          <div class="line">
+            <button id="btnCopyMsCode">Sao chép mã</button>
+            <button id="btnOpenMsLink">Mở Microsoft</button>
+            <button id="btnCancelMsLogin">Hủy</button>
+          </div>
+        </div>
+        <div id="msErr" role="alert" class="hidden"></div>
+      </div>
+    </dialog>
+    <script src="./app.js"></script>
+  </body>
+</html>
